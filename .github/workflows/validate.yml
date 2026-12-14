@@ -1,0 +1,70 @@
+name: Проверка структуры и содержания
+
+on:
+  push:
+    branches: [main]
+    tags: ["sprint-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить репозиторий
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Определить спринт
+        id: sprint
+        shell: bash
+        run: |
+          ref="${GITHUB_REF}"
+          if [[ "$ref" == refs/tags/sprint-* ]]; then
+            tag="${ref#refs/tags/}"
+            n="$(echo "$tag" | sed -E 's/^sprint-([0-9]+).*/\1/')"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            n="0"
+          fi
+          echo "value=$n" >> "$GITHUB_OUTPUT"
+
+      - name: Проверить структуру и содержание
+        shell: bash
+        run: |
+          set +e
+          python scripts/validate.py --sprint "${{ steps.sprint.outputs.value }}" | tee validate.log
+          status=${PIPESTATUS[0]}
+          {
+            echo "## Проверка структуры и содержания"
+            echo '```'
+            cat validate.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+
+      - name: Проверить тег и историю коммитов
+        if: startsWith(github.ref, 'refs/tags/sprint-')
+        shell: bash
+        run: |
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*' --tags --force
+          set +e
+          python scripts/check_history.py \
+            --tag "${{ steps.sprint.outputs.tag }}" \
+            --sprint "${{ steps.sprint.outputs.value }}" | tee history.log
+          status=${PIPESTATUS[0]}
+          {
+            echo "## Проверка тега и истории"
+            echo '```'
+            cat history.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $status

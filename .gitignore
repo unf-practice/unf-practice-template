@@ -1,0 +1,15 @@
+# Бинарные артефакты — в Releases или на внешнем хостинге
+*.cfe
+*.cf
+*.cfu
+*.dt
+*.mp4
+*.mov
+
+# Служебное
+.DS_Store
+Thumbs.db
+*.log
+.collect/
+__pycache__/
+*.pyc
